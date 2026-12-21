@@ -1,0 +1,48 @@
+name: Build Starlink Drop IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build unsigned iOS app
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project StarlinkDrop.xcodeproj \
+            -scheme StarlinkDrop \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            clean build
+
+      - name: Package .ipa
+        run: |
+          mkdir -p Payload
+          cp -r ios/build/Build/Products/Release-iphoneos/StarlinkDrop.app Payload/
+          zip -r StarlinkDrop.ipa Payload
+          ls -lh StarlinkDrop.ipa
+
+      - name: Upload StarlinkDrop.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: StarlinkDrop-ipa
+          path: StarlinkDrop.ipa
+          if-no-files-found: error
